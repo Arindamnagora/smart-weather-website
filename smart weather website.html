@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WeatherNow</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 520px;
+    }
+
+    /* ── Brand ── */
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 2rem;
+    }
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      background: #1a6fc4;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .brand-icon svg { width: 22px; height: 22px; fill: #fff; }
+    .brand-name { font-size: 22px; font-weight: 600; color: #1a202c; }
+    .brand-sub  { font-size: 13px; color: #718096; margin-top: 1px; }
+
+    /* ── Search ── */
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 1.25rem;
+    }
+    .search-row input {
+      flex: 1;
+      height: 44px;
+      padding: 0 14px;
+      font-size: 15px;
+      border: 1px solid #cbd5e0;
+      border-radius: 10px;
+      background: #fff;
+      color: #2d3748;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .search-row input::placeholder { color: #a0aec0; }
+    .search-row input:focus {
+      border-color: #1a6fc4;
+      box-shadow: 0 0 0 3px rgba(26,111,196,0.15);
+    }
+    .search-row button {
+      height: 44px;
+      padding: 0 20px;
+      background: #1a6fc4;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .search-row button:hover  { background: #155fa8; }
+    .search-row button:active { transform: scale(0.97); }
+
+    /* ── States ── */
+    .error-msg {
+      background: #fff5f5;
+      border: 1px solid #feb2b2;
+      color: #c53030;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 14px;
+      display: none;
+    }
+    .loading {
+      text-align: center;
+      padding: 2rem;
+      color: #718096;
+      font-size: 14px;
+      display: none;
+    }
+    .spinner {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      border: 2px solid #cbd5e0;
+      border-top-color: #1a6fc4;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Weather Card ── */
+    .weather-card {
+      background: #fff;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      display: none;
+    }
+
+    /* Card header */
+    .card-top {
+      background: #0c3f7a;
+      padding: 1.5rem 1.5rem 1.75rem;
+      color: #fff;
+    }
+    .city-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1.25rem;
+    }
+    .city-name    { font-size: 24px; font-weight: 600; }
+    .city-country { font-size: 13px; opacity: 0.75; margin-top: 3px; }
+    .datetime     { font-size: 13px; opacity: 0.7; text-align: right; line-height: 1.6; }
+
+    .temp-row { display: flex; align-items: center; gap: 1rem; }
+    .weather-icon-big { font-size: 56px; line-height: 1; }
+    .temp-main {
+      font-size: 58px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -2px;
+    }
+    .temp-unit { font-size: 26px; opacity: 0.8; font-weight: 400; }
+    .condition-label { font-size: 15px; opacity: 0.85; margin-top: 6px; }
+
+    /* Card body */
+    .card-body { padding: 1.25rem; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .metric {
+      background: #f7fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .metric-label {
+      font-size: 12px;
+      color: #718096;
+      margin-bottom: 5px;
+    }
+    .metric-value { font-size: 20px; font-weight: 600; color: #2d3748; }
+    .metric-unit  { font-size: 12px; color: #a0aec0; margin-left: 2px; }
+
+    .divider {
+      border: none;
+      border-top: 1px solid #e2e8f0;
+      margin: 14px 0;
+    }
+
+    .minmax-row {
+      display: flex;
+      justify-content: space-around;
+    }
+    .mm-item   { text-align: center; }
+    .mm-label  { font-size: 12px; color: #718096; margin-bottom: 3px; }
+    .mm-val    { font-size: 18px; font-weight: 600; color: #2d3748; }
+
+    /* ── Responsive ── */
+    @media (max-width: 420px) {
+      .temp-main { font-size: 46px; }
+      .weather-icon-big { font-size: 44px; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Brand / Navbar -->
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2a7 7 0 0 1 6.93 5.9A5 5 0 1 1 17 18H6a6 6 0 0 1-.33-12A7 7 0 0 1 12 2z"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-name">WeatherNow</div>
+      <div class="brand-sub">Live conditions, anywhere on Earth</div>
+    </div>
+  </div>
+
+  <!-- Search -->
+  <div class="search-row">
+    <input type="text" id="cityInput" placeholder="Enter city name…" />
+    <button id="searchBtn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/>
+        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      Search
+    </button>
+  </div>
+
+  <!-- Error -->
+  <div class="error-msg" id="errorMsg">
+    ❌ City not found. Please check the spelling and try again.
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loadingEl">
+    <span class="spinner"></span>Fetching weather…
+  </div>
+
+  <!-- Weather Card -->
+  <div class="weather-card" id="weatherCard">
+
+    <div class="card-top">
+      <div class="city-row">
+        <div>
+          <div class="city-name"    id="wCity">—</div>
+          <div class="city-country" id="wCountry">—</div>
+        </div>
+        <div class="datetime" id="wDatetime">—</div>
+      </div>
+      <div class="temp-row">
+        <div class="weather-icon-big" id="wIcon">—</div>
+        <div>
+          <div style="display:flex;align-items:flex-start;gap:2px;">
+            <span class="temp-main" id="wTemp">—</span>
+            <span class="temp-unit">°C</span>
+          </div>
+          <div class="condition-label" id="wCondition">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="metrics-grid">
+        <div class="metric">
+          <div class="metric-label">Feels like</div>
+          <div><span class="metric-value" id="wFeels">—</span><span class="metric-unit">°C</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Humidity</div>
+          <div><span class="metric-value" id="wHumidity">—</span><span class="metric-unit">%</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Wind speed</div>
+          <div><span class="metric-value" id="wWind">—</span><span class="metric-unit">km/h</span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">Visibility</div>
+          <div><span class="metric-value" id="wVis">—</span><span class="metric-unit">km</span></div>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="minmax-row">
+        <div class="mm-item">
+          <div class="mm-label">Min today</div>
+          <div class="mm-val" id="wMin">—</div>
+        </div>
+        <div class="mm-item">
+          <div class="mm-label">Max today</div>
+          <div class="mm-val" id="wMax">—</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /weather-card -->
+</div><!-- /app -->
+
+<script>
+  /* ── WMO weather code → [label, emoji] ── */
+  const WMO = {
+    0:  ["Clear sky",           "☀️"],
+    1:  ["Mainly clear",        "🌤️"],
+    2:  ["Partly cloudy",       "⛅"],
+    3:  ["Overcast",            "☁️"],
+    45: ["Foggy",               "🌫️"],
+    48: ["Icy fog",             "🌫️"],
+    51: ["Light drizzle",       "🌦️"],
+    53: ["Drizzle",             "🌦️"],
+    55: ["Heavy drizzle",       "🌧️"],
+    61: ["Light rain",          "🌧️"],
+    63: ["Rain",                "🌧️"],
+    65: ["Heavy rain",          "🌧️"],
+    71: ["Light snow",          "🌨️"],
+    73: ["Snow",                "❄️"],
+    75: ["Heavy snow",          "❄️"],
+    77: ["Snow grains",         "🌨️"],
+    80: ["Light showers",       "🌦️"],
+    81: ["Showers",             "🌧️"],
+    82: ["Heavy showers",       "⛈️"],
+    85: ["Snow showers",        "🌨️"],
+    86: ["Heavy snow showers",  "🌨️"],
+    95: ["Thunderstorm",        "⛈️"],
+    96: ["Thunderstorm + hail", "⛈️"],
+    99: ["Severe thunderstorm", "⛈️"]
+  };
+
+  function getCondition(code) {
+    return WMO[code] || ["Unknown", "🌡️"];
+  }
+
+  function fmtDatetime(tzStr) {
+    try {
+      return new Date().toLocaleString("en-GB", {
+        timeZone: tzStr,
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    } catch {
+      return new Date().toLocaleString();
+    }
+  }
+
+  async function search() {
+    const city = document.getElementById("cityInput").value.trim();
+    if (!city) return;
+
+    /* reset UI */
+    document.getElementById("errorMsg").style.display    = "none";
+    document.getElementById("weatherCard").style.display = "none";
+    document.getElementById("loadingEl").style.display   = "block";
+
+    try {
+      /* 1. Geocode */
+      const geoRes  = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`
+      );
+      const geoData = await geoRes.json();
+      if (!geoData.results?.length) throw new Error("City not found");
+      const loc = geoData.results[0];
+
+      /* 2. Weather */
+      const wxRes  = await fetch(
+        `https://api.open-meteo.com/v1/forecast` +
+        `?latitude=${loc.latitude}&longitude=${loc.longitude}` +
+        `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,visibility` +
+        `&daily=temperature_2m_max,temperature_2m_min` +
+        `&timezone=auto&forecast_days=1`
+      );
+      const wxData = await wxRes.json();
+      const c = wxData.current;
+      const d = wxData.daily;
+      const [condLabel, condIcon] = getCondition(c.weather_code);
+
+      /* 3. Populate card */
+      document.getElementById("wCity").textContent     = loc.name;
+      document.getElementById("wCountry").textContent  = [loc.admin1, loc.country].filter(Boolean).join(", ");
+      document.getElementById("wDatetime").innerHTML   = fmtDatetime(wxData.timezone).replace(", ", "<br>");
+      document.getElementById("wTemp").textContent     = Math.round(c.temperature_2m);
+      document.getElementById("wCondition").textContent= condLabel;
+      document.getElementById("wIcon").textContent     = condIcon;
+      document.getElementById("wFeels").textContent    = Math.round(c.apparent_temperature);
+      document.getElementById("wHumidity").textContent = Math.round(c.relative_humidity_2m);
+      document.getElementById("wWind").textContent     = Math.round(c.wind_speed_10m);
+      document.getElementById("wVis").textContent      = c.visibility != null
+                                                          ? (c.visibility / 1000).toFixed(1)
+                                                          : "—";
+      document.getElementById("wMin").textContent      = Math.round(d.temperature_2m_min[0]) + "°C";
+      document.getElementById("wMax").textContent      = Math.round(d.temperature_2m_max[0]) + "°C";
+
+      document.getElementById("loadingEl").style.display   = "none";
+      document.getElementById("weatherCard").style.display = "block";
+
+    } catch {
+      document.getElementById("loadingEl").style.display = "none";
+      document.getElementById("errorMsg").style.display  = "block";
+    }
+  }
+
+  document.getElementById("searchBtn").addEventListener("click", search);
+  document.getElementById("cityInput").addEventListener("keydown", e => {
+    if (e.key === "Enter") search();
+  });
+</script>
+
+</body>
+</html>
